@@ -11,8 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { useAuth } from '../../context/AuthContext';
-import { fetchAggregatedFinanceTip } from '../../lib/apiClient';
+import { fetchAggregatedFinanceTip } from '../../services/gemini';
 import {
   buildCategoryTotals,
   buildWeeklySpendSeries,
@@ -55,7 +54,6 @@ function buildRuleBasedFallbackTip(
 }
 
 export function InsightsView({ workspace, transactions }: InsightsViewProps) {
-  const { getIdToken } = useAuth();
   const categoryData = buildCategoryTotals(transactions);
   const weeklyData = buildWeeklySpendSeries(transactions);
   const summary = computeBudgetSummary(workspace, transactions);
@@ -72,7 +70,6 @@ export function InsightsView({ workspace, transactions }: InsightsViewProps) {
     );
     setLoadingTips(true);
     try {
-      const token = await getIdToken();
       const aggregated = {
         totalPool: summary.totalPool,
         spentSoFar: summary.spentSoFar,
@@ -81,7 +78,7 @@ export function InsightsView({ workspace, transactions }: InsightsViewProps) {
         paceStatus: summary.statusLabel,
         categoryTotals: categoryData,
       };
-      const aiTips = await fetchAggregatedFinanceTip(aggregated, token);
+      const aiTips = await fetchAggregatedFinanceTip(aggregated);
       setTips(aiTips);
       setTipSource('gemini');
     } catch {
@@ -92,7 +89,6 @@ export function InsightsView({ workspace, transactions }: InsightsViewProps) {
     }
   }, [
     categoryData,
-    getIdToken,
     summary.daysLeft,
     summary.safeToSpendToday,
     summary.spentSoFar,

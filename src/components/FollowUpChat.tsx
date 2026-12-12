@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Loader2, MessageSquare, Send, X } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { askFollowUpQuestion } from '../lib/apiClient';
+import { askFollowUpQuestion } from '../services/gemini';
 import { ChatMessage, DatasetProfile, GeminiAnalysisResult } from '../types/analytics';
 
 interface FollowUpChatProps {
@@ -17,7 +16,6 @@ export function FollowUpChat({
   messages,
   onAddMessages,
 }: FollowUpChatProps) {
-  const { getIdToken } = useAuth();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -40,13 +38,11 @@ export function FollowUpChat({
     };
 
     try {
-      const token = await getIdToken();
       const answer = await askFollowUpQuestion(
         profile,
         analysis,
         messages,
         trimmed,
-        token,
       );
       const assistantMsg: ChatMessage = {
         id: `a_${Date.now()}`,

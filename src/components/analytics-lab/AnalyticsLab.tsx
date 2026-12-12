@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ThemeMode } from '../../hooks/useTheme';
-import { analyzeDatasetWithGemini } from '../../lib/apiClient';
+import { analyzeDatasetWithGemini } from '../../services/gemini';
 import { profileDataset } from '../../lib/dataProfiler';
 import { parseDatasetFile, SheetSelectionRequired } from '../../lib/datasetParser';
 import { downloadMarkdownReport, downloadPdfReport } from '../../lib/reportExporter';
@@ -65,7 +65,7 @@ export function AnalyticsLab({
   onLogout,
   resetNonce,
 }: AnalyticsLabProps) {
-  const { user, getIdToken } = useAuth();
+  const { user } = useAuth();
 
   const [currentFile, setCurrentFile] = useState<File | null>(null);
   const [availableSheets, setAvailableSheets] = useState<string[] | undefined>(undefined);
@@ -112,8 +112,7 @@ export function AnalyticsLab({
       setGeminiError(null);
       setLoadingStage('analyzing');
       try {
-        const token = await getIdToken();
-        const analysis = await analyzeDatasetWithGemini(profile, token);
+        const analysis = await analyzeDatasetWithGemini(profile);
         setAnalysisResult(analysis);
         if (analysis.algorithmRecommendations.length > 0) {
           setSelectedObjectiveId(analysis.algorithmRecommendations[0].objectiveId);
@@ -128,7 +127,7 @@ export function AnalyticsLab({
         setLoadingStage('idle');
       }
     },
-    [getIdToken],
+    [],
   );
 
   const processDatasetFile = useCallback(
