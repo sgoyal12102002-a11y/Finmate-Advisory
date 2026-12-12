@@ -1,0 +1,6 @@
+{
+  "name": "FinMate",
+  "description": "Never run out of money before month-end. Student UPI budget tracker paired with FinMate Analytics Lab for dataset profiling and ML recommendations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,211 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == 'sgoyal12102002@gmail.com';
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'lastLoginAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'lastLoginAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.email == request.auth.token.email
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && data.createdAt is timestamp
+        && data.lastLoginAt is timestamp;
+    }
+
+    function isValidWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'onboarded', 'onboardingVersion', 'smsAccessGranted',
+          'monthlyAllowance', 'allowanceCreditDay', 'fixedExpenses', 'otherIncome',
+          'incomeSources', 'goalName', 'goalTarget', 'goalSaved', 'goalTargetDate',
+          'priceBucket', 'trialStarted', 'dailyBannerEnabled', 'dailyReminderEnabled',
+          'autoCatTotal', 'autoCatMisses', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'onboarded', 'onboardingVersion', 'smsAccessGranted', 'smsDeclineReason',
+          'monthlyAllowance', 'allowanceCreditDay', 'fixedExpenses', 'otherIncome',
+          'incomeSources', 'goalName', 'goalTarget', 'goalSaved', 'goalTargetDate',
+          'priceBucket', 'trialStarted', 'trialStartDate', 'dailyBannerEnabled',
+          'dailyReminderEnabled', 'autoCatTotal', 'autoCatMisses', 'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.onboarded is bool
+        && data.onboardingVersion in ['A', 'B']
+        && data.smsAccessGranted is bool
+        && (!('smsDeclineReason' in data) || (data.smsDeclineReason is string && data.smsDeclineReason.size() <= 40))
+        && (data.monthlyAllowance is int || data.monthlyAllowance is float) && data.monthlyAllowance >= 0 && data.monthlyAllowance <= 10000000
+        && data.allowanceCreditDay is int && data.allowanceCreditDay >= 1 && data.allowanceCreditDay <= 31
+        && (data.fixedExpenses is int || data.fixedExpenses is float) && data.fixedExpenses >= 0 && data.fixedExpenses <= 10000000
+        && (data.otherIncome is int || data.otherIncome is float) && data.otherIncome >= 0 && data.otherIncome <= 10000000
+        && data.incomeSources is list && data.incomeSources.size() <= 5
+        && (data.incomeSources.size() == 0 || (data.incomeSources[0] is string && data.incomeSources[0].size() <= 40))
+        && data.goalName is string && data.goalName.size() <= 80
+        && (data.goalTarget is int || data.goalTarget is float) && data.goalTarget >= 0 && data.goalTarget <= 10000000
+        && (data.goalSaved is int || data.goalSaved is float) && data.goalSaved >= 0 && data.goalSaved <= 10000000
+        && data.goalTargetDate is string && data.goalTargetDate.size() <= 20
+        && data.priceBucket in [99, 149]
+        && data.trialStarted is bool
+        && (!('trialStartDate' in data) || (data.trialStartDate is string && data.trialStartDate.size() <= 32))
+        && data.dailyBannerEnabled is bool
+        && data.dailyReminderEnabled is bool
+        && data.autoCatTotal is int && data.autoCatTotal >= 0
+        && data.autoCatMisses is int && data.autoCatMisses >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId, txId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'amount', 'type', 'merchant', 'vpa', 'upiRef',
+          'category', 'date', 'source', 'wasCorrected', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'amount', 'type', 'merchant', 'vpa', 'upiRef',
+          'category', 'date', 'source', 'rawAlert', 'wasCorrected', 'createdAt'
+        ])
+        && data.id is string && isValidId(data.id) && data.id == txId
+        && data.uid is string && isValidId(data.uid) && data.uid == userId && data.uid == request.auth.uid
+        && (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 10000000
+        && data.type in ['debit', 'credit']
+        && data.merchant is string && data.merchant.size() >= 1 && data.merchant.size() <= 120
+        && data.vpa is string && data.vpa.size() <= 120
+        && data.upiRef is string && data.upiRef.size() <= 64
+        && data.category in ['Food', 'Travel', 'Shopping', 'Academics', 'Others']
+        && data.date is string && data.date.size() >= 8 && data.date.size() <= 20
+        && data.source in ['sms', 'manual', 'demo']
+        && (!('rawAlert' in data) || (data.rawAlert is string && data.rawAlert.size() <= 400))
+        && data.wasCorrected is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPilotEvent(data, eventId) {
+      return data.keys().hasAll(['id', 'userId', 'eventType', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'userId', 'eventType', 'onboardingVersion',
+          'declineReason', 'priceShown', 'accuracyPercent', 'createdAt'
+        ])
+        && data.id is string && isValidId(data.id) && data.id == eventId
+        && data.userId is string && isValidId(data.userId) && data.userId == request.auth.uid
+        && data.eventType in [
+          'sign_up',
+          'onboarding_version',
+          'sms_permission_granted',
+          'sms_permission_declined',
+          'first_transaction_tracked',
+          'app_open',
+          'category_corrected',
+          'goal_created',
+          'paywall_viewed',
+          'trial_started'
+        ]
+        && (!('onboardingVersion' in data) || data.onboardingVersion in ['A', 'B'])
+        && (!('declineReason' in data) || (data.declineReason is string && data.declineReason.size() <= 40))
+        && (!('priceShown' in data) || data.priceShown in [99, 149])
+        && (!('accuracyPercent' in data) || ((data.accuracyPercent is int || data.accuracyPercent is float) && data.accuracyPercent >= 0 && data.accuracyPercent <= 100))
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().lastLoginAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().lastLoginAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'lastLoginAt']);
+      allow delete: if false;
+
+      match /workspace/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(docId)
+          && isOwner(userId)
+          && isValidWorkspace(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(docId)
+          && isOwner(userId)
+          && isValidWorkspace(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+      }
+
+      match /transactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(txId)
+          && isOwner(userId)
+          && isValidTransaction(incoming(), userId, txId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(txId)
+          && isOwner(userId)
+          && isValidTransaction(incoming(), userId, txId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'wasCorrected']);
+        allow delete: if isValidId(userId) && isValidId(txId) && isOwner(userId);
+      }
+    }
+
+    match /pilotEvents/{eventId} {
+      allow get: if isValidId(eventId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(eventId)
+        && isSignedIn()
+        && isValidPilotEvent(incoming(), eventId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(eventId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

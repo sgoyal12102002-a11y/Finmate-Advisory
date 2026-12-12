@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "lastLoginAt"]
+    },
+    "FinanceWorkspace": {
+      "title": "FinanceWorkspace",
+      "description": "Per-user FinMate onboarding, budget, savings goal, and experiment settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "onboarded": { "type": "boolean" },
+        "onboardingVersion": { "type": "string", "enum": ["A", "B"] },
+        "smsAccessGranted": { "type": "boolean" },
+        "smsDeclineReason": { "type": "string", "maxLength": 40 },
+        "monthlyAllowance": { "type": "number" },
+        "allowanceCreditDay": { "type": "integer" },
+        "fixedExpenses": { "type": "number" },
+        "otherIncome": { "type": "number" },
+        "incomeSources": { "type": "array" },
+        "goalName": { "type": "string", "maxLength": 80 },
+        "goalTarget": { "type": "number" },
+        "goalSaved": { "type": "number" },
+        "goalTargetDate": { "type": "string", "maxLength": 20 },
+        "priceBucket": { "type": "integer" },
+        "trialStarted": { "type": "boolean" },
+        "trialStartDate": { "type": "string", "maxLength": 32 },
+        "dailyBannerEnabled": { "type": "boolean" },
+        "dailyReminderEnabled": { "type": "boolean" },
+        "autoCatTotal": { "type": "integer" },
+        "autoCatMisses": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "onboarded",
+        "onboardingVersion",
+        "smsAccessGranted",
+        "monthlyAllowance",
+        "allowanceCreditDay",
+        "fixedExpenses",
+        "otherIncome",
+        "incomeSources",
+        "goalName",
+        "goalTarget",
+        "goalSaved",
+        "goalTargetDate",
+        "priceBucket",
+        "trialStarted",
+        "dailyBannerEnabled",
+        "dailyReminderEnabled",
+        "autoCatTotal",
+        "autoCatMisses",
+        "updatedAt"
+      ]
+    },
+    "TransactionItem": {
+      "title": "TransactionItem",
+      "description": "Individual student UPI or manual transaction.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amount": { "type": "number" },
+        "type": { "type": "string", "enum": ["debit", "credit"] },
+        "merchant": { "type": "string", "maxLength": 120 },
+        "vpa": { "type": "string", "maxLength": 120 },
+        "upiRef": { "type": "string", "maxLength": 64 },
+        "category": {
+          "type": "string",
+          "enum": ["Food", "Travel", "Shopping", "Academics", "Others"]
+        },
+        "date": { "type": "string", "maxLength": 20 },
+        "source": { "type": "string", "enum": ["sms", "manual", "demo"] },
+        "rawAlert": { "type": "string", "maxLength": 400 },
+        "wasCorrected": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "uid",
+        "amount",
+        "type",
+        "merchant",
+        "vpa",
+        "upiRef",
+        "category",
+        "date",
+        "source",
+        "wasCorrected",
+        "createdAt"
+      ]
+    },
+    "PilotEvent": {
+      "title": "PilotEvent",
+      "description": "Founder pilot telemetry event logged per user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "sign_up",
+            "onboarding_version",
+            "sms_permission_granted",
+            "sms_permission_declined",
+            "first_transaction_tracked",
+            "app_open",
+            "category_corrected",
+            "goal_created",
+            "paywall_viewed",
+            "trial_started"
+          ]
+        },
+        "onboardingVersion": { "type": "string", "maxLength": 4 },
+        "declineReason": { "type": "string", "maxLength": 40 },
+        "priceShown": { "type": "integer" },
+        "accuracyPercent": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "eventType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/workspace/{docId}": {
+      "schema": { "$ref": "#/entities/FinanceWorkspace" },
+      "description": "Per-user FinMate budget, onboarding, goal, and experiment configuration."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/TransactionItem" },
+      "description": "Per-user tracked UPI and manual transactions."
+    },
+    "/pilotEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/PilotEvent" },
+      "description": "Pilot analytics events keyed by userId for Founder Dashboard."
+    }
+  }
+}
