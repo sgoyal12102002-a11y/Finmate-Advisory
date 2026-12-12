@@ -23,27 +23,65 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
   };
 }
 
+async function postApiJson<T>(url: string, body: unknown): Promise<T> {
+  const headers = await getAuthHeaders();
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    credentials: 'include',
+    body: JSON.stringify(body),
+  });
+
+  const rawText = await response.text();
+  const trimmed = rawText.trim();
+  const contentType = response.headers.get('content-type') || '';
+
+  if (
+    trimmed.startsWith('<') ||
+    (!contentType.includes('application/json') && trimmed.toLowerCase().includes('<!doctype'))
+  ) {
+    if (
+      response.url.includes('__cookie_check') ||
+      trimmed.includes('Cookie check') ||
+      trimmed.includes('_aistudio-iframe')
+    ) {
+      throw new Error(
+        'Your preview session cookie check interrupted the request. Please refresh this page in a standalone browser tab and click Retry Analysis.',
+      );
+    }
+    throw new Error(
+      `API endpoint returned HTML instead of JSON (HTTP ${response.status}). Please redeploy the app so the backend /api routes are active.`,
+    );
+  }
+
+  let payload: (T & { error?: string }) | null = null;
+  try {
+    payload = JSON.parse(trimmed || '{}') as T & { error?: string };
+  } catch {
+    throw new Error(
+      `Invalid response from server (HTTP ${response.status}): ${trimmed.slice(0, 180)}`,
+    );
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      payload?.error || `Request failed with HTTP ${response.status}.`,
+    );
+  }
+
+  return payload;
+}
+
 export async function analyzeDatasetWithGemini(
   profile: DatasetProfile,
 ): Promise<GeminiAnalysisResult> {
-  const headers = await getAuthHeaders();
   const profileSummary = buildGeminiSummaryPayload(profile);
-
-  const response = await fetch('/api/analyze', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ profileSummary }),
+  const payload = await postApiJson<{ analysis?: GeminiAnalysisResult }>('/api/analyze', {
+    profileSummary,
   });
 
-  const payload = (await response.json().catch(() => ({}))) as {
-    analysis?: GeminiAnalysisResult;
-    error?: string;
-  };
-
-  if (!response.ok || !payload.analysis) {
-    throw new Error(
-      payload.error || `Analysis request failed with status ${response.status}.`,
-    );
+  if (!payload.analysis) {
+    throw new Error('Server returned a 200 response without analysis data. Please retry.');
   }
 
   return payload.analysis;
@@ -59,7 +97,6 @@ export async function askFollowUpQuestion(
     throw new Error('Please enter a question about your dataset.');
   }
 
-  const headers = await getAuthHeaders();
   const profileSummary = buildGeminiSummaryPayload(profile);
   const analysisSummary = analysis
     ? {
@@ -77,26 +114,15 @@ export async function askFollowUpQuestion(
       }
     : null;
 
-  const response = await fetch('/api/chat', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      profileSummary,
-      analysisSummary,
-      history: history.map((m) => ({ role: m.role, content: m.content })),
-      question,
-    }),
+  const payload = await postApiJson<{ answer?: string }>('/api/chat', {
+    profileSummary,
+    analysisSummary,
+    history: history.map((m) => ({ role: m.role, content: m.content })),
+    question,
   });
 
-  const payload = (await response.json().catch(() => ({}))) as {
-    answer?: string;
-    error?: string;
-  };
-
-  if (!response.ok || !payload.answer) {
-    throw new Error(
-      payload.error || `Follow-up request failed with status ${response.status}.`,
-    );
+  if (!payload.answer) {
+    throw new Error('Server returned a 200 response without an answer. Please retry.');
   }
 
   return payload.answer;
@@ -105,21 +131,12 @@ export async function askFollowUpQuestion(
 export async function fetchAggregatedFinanceTip(
   aggregated: AggregatedBudgetInput,
 ): Promise<string[]> {
-  const headers = await getAuthHeaders();
-
-  const response = await fetch('/api/finance-tip', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ aggregated }),
+  const payload = await postApiJson<{ tips?: string[] }>('/api/finance-tip', {
+    aggregated,
   });
 
-  const payload = (await response.json().catch(() => ({}))) as {
-    tips?: string[];
-    error?: string;
-  };
-
-  if (!response.ok || !Array.isArray(payload.tips) || payload.tips.length === 0) {
-    throw new Error(payload.error || `Unable to generate spending tip (${response.status}).`);
+  if (!Array.isArray(payload.tips) || payload.tips.length === 0) {
+    throw new Error('Unable to generate spending tip.');
   }
 
   return payload.tips;
